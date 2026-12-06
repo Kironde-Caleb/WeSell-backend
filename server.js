@@ -3,9 +3,12 @@ import pool from "./config/db.js";
 import { env } from "./config/env.js";
 import bcrypt from "bcrypt";
 import jsonwebtoken from "jsonwebtoken";
+import cors from "cors";
 
 const app = express();
 app.use(express.json());
+
+app.use(cors({ origin: " http://localhost:5173/" }));
 
 try {
   const connection = await pool.getConnection();
@@ -33,7 +36,7 @@ app.get("/", middleWare, async (req, res) => {
     }
 
     return res.status(200).json({
-      id: result[0].id,
+      id: result[0],
       eatable: result[0].name,
     });
   } catch (error) {
@@ -103,18 +106,15 @@ app.post("/login", async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    const emailTrim = email.trim();
-    const passwordTrim = password.trim();
-
-    if (!emailTrim || !passwordTrim) {
+    if (!email || !password) {
       return res.status(400).json({
-        message: "All fields are mandotory!",
+        message: "missing fields!",
       });
     }
 
     const [result] = await pool.query(
       "SELECT id, username, email, password FROM users WHERE email = ?",
-      [emailTrim],
+      [email],
     );
 
     if (result.length === 0) {
@@ -124,7 +124,7 @@ app.post("/login", async (req, res) => {
     }
 
     const userData = result[0].password;
-    const checkPassword = await bcrypt.compare(passwordTrim, userData);
+    const checkPassword = await bcrypt.compare(password, userData);
 
     if (!checkPassword) {
       return res.status(400).json({
