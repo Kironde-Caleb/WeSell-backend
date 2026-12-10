@@ -3,7 +3,7 @@ import pool from "./config/db.js";
 import { env } from "./config/env.js";
 import bcrypt from "bcrypt";
 import jsonwebtoken from "jsonwebtoken";
-import cors from "cors";
+import joi from "joi";
 
 const app = express();
 app.use(express.json());
@@ -45,24 +45,31 @@ app.get("/", middleWare, async (req, res) => {
   }
 });
 
+const registerSchema = joi.object({
+  firstName: joi.string().min(2).max(50).trim().required().label("First Name"),
+  lastName: joi.string().min(2).max(50).trim().required().label("Last Name"),
+  email: joi.string().email().lowercase().trim().required().label("Email"),
+});
+
 //Inserting new user in database
 app.post("/register", async (req, res) => {
   try {
-    const { firstName, lastName, email } = req.body;
+    const { error, value } = registerSchema.validate(req.body, {
+      abortEarly: false,
+    });
 
-    const firstnameTrim = firstName.trim();
-    const lastnameTrim = lastName.trim();
-    const emailTrim = email.trim();
-
-    if (!firstnameTrim || !lastnameTrim || !emailTrim) {
+    if (error) {
       return res.status(400).json({
-        message: "Missing fields!",
+        message: error.details[0].message.replace(/"/g, ""),
+        errors: error.details.map((err) => err.message),
       });
     }
 
+    const { firstName, lastName, email } = value;
+
     const [userResult] = await pool.query(
       "SELECT * FROM users WHERE email = ?",
-      [emailTrim],
+      [email],
     );
 
     if (userResult.length > 0) {
@@ -71,26 +78,6 @@ app.post("/register", async (req, res) => {
       });
     }
 
-    const emailCheck = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-    if (!emailCheck.test(emailTrim)) {
-      return res.status(209).json({
-        message: "invalid email, use format(user@example.com)",
-      });
-    }
-
-    const numberCheck = !/\d/;
-    if (!numberCheck.test(firstnameTrim)) {
-      return res.status(209).json({
-        message: "Invalid name format",
-      });
-    }
-
-    numberCheck.test(lastnameTrim);
-    if (!numberCheck) {
-      return res.status(209).json({
-        message: "Invalid name format",
-      });
-    }
 
     //const hashedPassword = await bcrypt.hash(passwordTrim, 10);
 
