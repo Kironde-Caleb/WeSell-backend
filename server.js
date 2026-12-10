@@ -78,6 +78,9 @@ app.post("/register", async (req, res) => {
       });
     }
 
+    return res.status(200).json({
+      message: "",
+    });
 
     //const hashedPassword = await bcrypt.hash(passwordTrim, 10);
 
