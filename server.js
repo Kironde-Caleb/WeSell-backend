@@ -8,8 +8,6 @@ import cors from "cors";
 const app = express();
 app.use(express.json());
 
-app.use(cors({ origin: " http://localhost:5173/" }));
-
 try {
   const connection = await pool.getConnection();
 
@@ -50,49 +48,70 @@ app.get("/", middleWare, async (req, res) => {
 //Inserting new user in database
 app.post("/register", async (req, res) => {
   try {
-    const { username, email, password } = req.body;
+    const { firstName, lastName, email } = req.body;
 
-    const usernameTrim = username.trim();
+    const firstnameTrim = firstName.trim();
+    const lastnameTrim = lastName.trim();
     const emailTrim = email.trim();
-    const passwordTrim = password.trim();
 
-    if (!usernameTrim || !emailTrim || !passwordTrim) {
+    if (!firstnameTrim || !lastnameTrim || !emailTrim) {
       return res.status(400).json({
-        message: "All fields are mandatory",
+        message: "Missing fields!",
       });
     }
 
     const [userResult] = await pool.query(
-      "SELECT username, email FROM users WHERE username = ? OR email = ?",
-      [usernameTrim, emailTrim],
+      "SELECT * FROM users WHERE email = ?",
+      [emailTrim],
     );
 
     if (userResult.length > 0) {
       return res.status(409).json({
-        message: "username or email already exists",
+        message: "Email already exists",
       });
     }
 
-    const hashedPassword = await bcrypt.hash(passwordTrim, 10);
-
-    const newUser =
-      "INSERT INTO users (username, email, password) VALUES (?,?,?)";
-    const [newUserResult] = await pool.query(newUser, [
-      usernameTrim,
-      emailTrim,
-      hashedPassword,
-    ]);
-
-    if (newUserResult.affectedRows === 0) {
-      return res.status(500).json({
-        message: "entry not entered, try gain later",
+    const emailCheck = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+    if (!emailCheck.test(emailTrim)) {
+      return res.status(209).json({
+        message: "invalid email, use format(user@example.com)",
       });
     }
 
-    return res.status(200).json({
-      message: "registered successfully",
-      id: newUserResult.insertId,
-    });
+    const numberCheck = !/\d/;
+    if (!numberCheck.test(firstnameTrim)) {
+      return res.status(209).json({
+        message: "Invalid name format",
+      });
+    }
+
+    numberCheck.test(lastnameTrim);
+    if (!numberCheck) {
+      return res.status(209).json({
+        message: "Invalid name format",
+      });
+    }
+
+    //const hashedPassword = await bcrypt.hash(passwordTrim, 10);
+
+    //const newUser =
+    // "INSERT INTO users (username, email, password) VALUES (?,?,?)";
+    //const [newUserResult] = await pool.query(newUser, [
+    // usernameTrim,
+    // emailTrim,
+    // hashedPassword,
+    //]);
+
+    //if (newUserResult.affectedRows === 0) {
+    //return res.status(500).json({
+    //message: "entry not entered, try gain later",
+    //});
+    //}
+
+    //return res.status(200).json({
+    // message: "registered successfully",
+    //id: newUserResult.insertId,
+    //});
   } catch (error) {
     return res.status(500).json({
       message: "server error",
@@ -106,20 +125,23 @@ app.post("/login", async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    if (!email || !password) {
+    const emailTrim = email.trim();
+    const passwordTrim = password.trim();
+
+    if (!emailTrim || !passwordTrim) {
       return res.status(400).json({
-        message: "missing fields!",
+        message: "Missing fields!",
       });
     }
 
     const [result] = await pool.query(
-      "SELECT id, username, email, password FROM users WHERE email = ?",
-      [email],
+      "SELECT id, email, password FROM users WHERE email = ?",
+      [emailTrim],
     );
 
     if (result.length === 0) {
       return res.status(404).json({
-        message: "Invalid login crudentials",
+        message: "Invalid email or password",
       });
     }
 
@@ -128,7 +150,7 @@ app.post("/login", async (req, res) => {
 
     if (!checkPassword) {
       return res.status(400).json({
-        message: "invalid email or password",
+        message: "Invalid email or password",
       });
     }
 
