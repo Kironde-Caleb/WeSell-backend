@@ -110,6 +110,8 @@ app.post("/register", async (req, res) => {
   }
 });
 
+const register2 = joi.object({});
+
 //Login end point with jwtwebtoken
 app.post("/login", async (req, res) => {
   try {
